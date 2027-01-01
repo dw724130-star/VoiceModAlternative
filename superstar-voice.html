@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superstar Voice</title>
+<style>
+:root{
+  --turf:#17482f; --turf2:#1b5136; --deep:#0d2c1c; --chalk:#f1f5ea; --dim:#b4cdb9;
+  --board:#0b0d0c; --led:#ffb62e; --led-off:#26241c; --go:#58e08a; --stop:#ff6a55;
+  --line:rgba(241,245,234,.28);
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--chalk);font:16px/1.45 Bahnschrift,"Segoe UI",system-ui,sans-serif;
+  background:repeating-linear-gradient(90deg,var(--turf) 0 120px,var(--turf2) 120px 240px);min-height:100vh}
+main{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
+h1,h2,p{margin:0}
+h1{font-size:26px;font-weight:700;font-stretch:75%}
+h2{font-size:20px;font-weight:600;margin-bottom:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+section{border-top:2px solid var(--line);padding-top:20px;margin-top:28px}
+.note{color:var(--dim);font-size:14px;max-width:68ch}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--deep);border-radius:6px;padding:10px 14px;min-height:44px}
+button:hover{border-color:var(--chalk)}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--led);outline-offset:2px}
+button.primary{background:var(--chalk);color:#0d2c1c;font-weight:700;border-color:var(--chalk)}
+button[aria-pressed=true]{background:var(--led);color:#1b1300;border-color:var(--led)}
+kbd{font:600 12px/1 Consolas,monospace;border:1px solid currentColor;border-radius:4px;padding:3px 6px;opacity:.8}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px}
+.board{background:var(--board);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:16px;border:3px solid #2b302d}
+.board svg{width:100%;height:150px;display:block}
+.board svg circle{fill:var(--led-off)} .board svg circle.on{fill:var(--led)}
+#vname{font-size:28px;font-weight:700;font-stretch:75%;line-height:1.1}
+#status{color:var(--dim);font-size:14px;min-height:40px}
+#status.live{color:var(--go)} #status.bad{color:var(--stop)}
+.meter{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;font-size:13px;color:var(--dim)}
+.bar{height:10px;background:var(--led-off);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--go)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+.sliders label{display:grid;grid-template-columns:1fr auto;font-size:15px;gap:4px}
+.sliders output{font-variant-numeric:tabular-nums;color:var(--dim)}
+.sliders input{grid-column:1/-1;width:100%;accent-color:var(--led);height:24px;margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.head h2{margin:0}
+.squad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.squad button{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px}
+.squad b{font-size:26px;line-height:1;font-stretch:75%}
+.sounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sounds>button,.own>button:first-child{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px}
+.own{display:grid;grid-template-columns:1fr auto;gap:6px}
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.field{display:grid;gap:4px;margin-bottom:14px;font-size:15px}
+select{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px;width:100%}
+.check{display:flex;gap:10px;align-items:center;min-height:36px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--led)}
+ol{margin:0;padding-left:22px} li{margin-bottom:8px} a{color:var(--led)}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+#log{list-style:none;padding:0;margin:0 0 16px;min-height:148px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;border-bottom:2px solid var(--line);padding-bottom:12px}
+#log:empty::before{content:"What you say shows up here.";color:var(--dim)}
+#log li{margin:0;color:var(--dim);overflow-wrap:anywhere} #log li.now{color:var(--led)} #log li.last{color:var(--chalk);font-size:20px}
+.say{display:flex;gap:10px;margin-bottom:18px}
+.say input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}
+.say input::placeholder{color:var(--dim)}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#astatus{color:var(--dim);font-size:15px;min-height:44px} #astatus.live{color:var(--go)} #astatus.bad{color:var(--stop)}
+@media(max-width:820px){.top,.setup{grid-template-columns:minmax(0,1fr)}.squad{grid-template-columns:repeat(2,minmax(0,1fr))}.sounds{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:460px){.sliders,.sounds{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Superstar Voice</h1>
+    <div class="modes" role="group" aria-label="Mode">
+      <button id="mode-accent" aria-pressed="true">Portuguese accent</button>
+      <button id="mode-fx" aria-pressed="false">Live effects</button>
+    </div>
+  </header>
+
+  <div id="panel-accent" class="top">
+    <div class="board">
+      <svg id="ledpt" viewBox="0 0 110 70" aria-hidden="true"></svg>
+      <p id="astatus" role="status">Not listening.</p>
+      <div class="row">
+        <button id="listen" class="primary">Start talking <kbd>M</kbd></button>
+        <button id="hush">Stop the voice</button>
+      </div>
+      <p class="note">You talk, and a Portuguese voice repeats your words a moment after you pause. Your speech is sent to Microsoft to do this.</p>
+    </div>
+    <div>
+      <ul id="log" aria-label="What was said"></ul>
+      <form class="say" id="sayform"><input id="saytext" type="text" maxlength="300" autocomplete="off" placeholder="Or type something to say" aria-label="Type something to say"><button>Say it</button></form>
+      <div class="opts">
+        <label class="field">Voice<select id="avoice"></select></label>
+        <label class="field">You speak<select id="alang"><option value="en-US">English (US)</option><option value="en-CA">English (Canada)</option><option value="en-GB">English (UK)</option><option value="fr-CA">French (Canada)</option><option value="pt-PT">Portuguese (Portugal)</option><option value="pt-BR">Portuguese (Brazil)</option></select></label>
+      </div>
+      <div class="sliders">
+        <label><span>Speed</span><output id="arateo"></output><input type="range" id="arate" min="0.7" max="1.5" step="0.05" value="1.05"></label>
+        <label><span>Pitch</span><output id="apitcho"></output><input type="range" id="apitch" min="0.5" max="1.5" step="0.05" value="1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="strong"> Stronger accent ("dis" for "this", "tink" for "think")</label>
+      <label class="check"><input type="checkbox" id="phones"> I'm wearing headphones, so keep listening while the voice talks</label>
+    </div>
+  </div>
+
+  <div id="panel-fx" hidden>
+  <div class="row" style="margin-bottom:20px">
+    <button id="power" class="primary">Turn on mic</button>
+    <button id="test" disabled>Record a 5 second test</button>
+  </div>
+  <div class="top">
+    <div class="board">
+      <svg id="led" viewBox="0 0 110 70" aria-hidden="true"></svg>
+      <div id="vname"></div>
+      <div class="meter"><span>You</span><div class="bar"><i id="min"></i></div></div>
+      <div class="meter"><span>Out</span><div class="bar"><i id="mout"></i></div></div>
+      <p id="status" role="status">Mic is off.</p>
+      <div class="row">
+        <button id="mute" aria-pressed="false">Mute <kbd>M</kbd></button>
+        <button id="stadium" aria-pressed="false">Hold for stadium echo <kbd>X</kbd></button>
+      </div>
+    </div>
+    <div>
+      <div class="head"><h2>Shape the voice</h2><button id="reset">Reset</button></div>
+      <div class="sliders" id="sliders"></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Voices</h2>
+    <div class="squad" id="squad"></div>
+  </section>
+  </div>
+
+  <section>
+    <h2>Soundboard</h2>
+    <div class="sounds" id="sounds"></div>
+    <p class="note" style="margin-top:12px">Record your own shout in the last two slots and it plays back with stadium echo. Keyboard shortcuts work while this window is selected, not while you're in Discord or a game.</p>
+  </section>
+
+  <section class="setup">
+    <div>
+      <h2>Use it on TikTok LIVE</h2>
+      <ol>
+        <li>Put on headphones, so your mic doesn't pick up the changed voice.</li>
+        <li>In TikTok LIVE Studio, turn on desktop audio in the audio mixer.</li>
+        <li>Mute your microphone in LIVE Studio, or viewers hear your real voice too.</li>
+        <li>For Portuguese accent, press Start talking. For Live effects, turn on the mic and tick "Hear my changed voice".</li>
+        <li>Do a private test recording before you go live.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Use it in Discord</h2>
+      <ol>
+        <li>Install <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE</a> and restart your PC.</li>
+        <li>For Live effects, set "Send voice to" below to <b>CABLE Input</b>. For Portuguese accent, open Windows Settings, System, Sound, Volume mixer, and set Edge's output to <b>CABLE Input</b>.</li>
+        <li>In Discord's Voice &amp; Video settings, set the input device to <b>CABLE Output</b> and turn off noise suppression.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Audio devices</h2>
+    <div class="setup">
+      <div>
+        <label class="field">Microphone<select id="mic"><option value="">Default microphone</option></select></label>
+        <label class="field">Send voice to<select id="out"><option value="">Nowhere yet</option></select></label>
+      </div>
+      <div>
+        <label class="field">Your headphones<select id="mon"><option value="">Default speakers</option></select></label>
+        <label class="check"><input type="checkbox" id="hear"> Hear my changed voice (headphones only)</label>
+        <label class="check"><input type="checkbox" id="ns" checked> Reduce background noise</label>
+      </div>
+    </div>
+    <p class="note">In Portuguese accent mode, the voice always plays on your Windows default speakers.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- Pitch engine (runs on the audio thread) ----------
+   Reads a delay line at a different speed, and when it drifts too far it jumps
+   to the best matching point in the waveform and crossfades. */
+const WORKLET = `
+class Shifter extends AudioWorkletProcessor{
+  static get parameterDescriptors(){return[
+    {name:'ratio',defaultValue:1,minValue:.4,maxValue:2.5,automationRate:'k-rate'},
+    {name:'gate',defaultValue:0,minValue:0,maxValue:.2,automationRate:'k-rate'}];}
+  constructor(){super();
+    this.N=16384;this.b=new Float32Array(this.N);
+    const s=sampleRate/48000;
+    this.min=Math.round(640*s);this.range=Math.round(760*s);this.cmp=Math.round(480*s);this.F=Math.round(288*s);
+    this.w=this.N;this.r=this.w-this.min;this.r2=0;this.f=0;this.env=0;this.hold=0;this.g=1;}
+  at(p){const i=Math.floor(p),k=p-i,m=this.N-1,b=this.b;return b[i&m]*(1-k)+b[(i+1)&m]*k;}
+  find(lo,hi){const m=this.N-1,b=this.b,a=Math.floor(this.r);let best=lo,bs=-Infinity;
+    const score=d=>{const c=this.w-d;let x=0,e=1e-9;
+      for(let i=0;i<this.cmp;i+=4){const q=b[(c+i)&m];x+=b[(a+i)&m]*q;e+=q*q;}return x/Math.sqrt(e);};
+    for(let d=lo;d<=hi;d+=4){const s=score(d);if(s>bs){bs=s;best=d;}}
+    const c0=best;for(let d=Math.max(lo,c0-3);d<=Math.min(hi,c0+3);d++){const s=score(d);if(s>bs){bs=s;best=d;}}
+    return this.w-best+(this.r-a);}
+  process(inp,out,p){
+    const o=out[0][0],x=inp[0][0],R=p.ratio[0],G=p.gate[0],m=this.N-1;
+    for(let i=0;i<o.length;i++){
+      const s=x?x[i]:0;
+      const a=Math.abs(s);this.env=a>this.env?a:this.env*.9995;
+      if(G===0||this.env>G)this.hold=sampleRate*.15;else if(this.hold>0)this.hold--;
+      this.g+=((this.hold>0?1:0)-this.g)*.004;
+      this.b[this.w&m]=s*this.g;this.w++;
+      if(this.f===0){const d=this.w-this.r;
+        if(R<1&&d>this.min+this.range*2){this.r2=this.find(this.min,this.min+this.range);this.f=this.F;}
+        else if(R>1&&d<this.min){this.r2=this.find(this.min+this.range,this.min+this.range*2);this.f=this.F;}}
+      let v;
+      if(this.f>0){const k=.5-.5*Math.cos(Math.PI*(1-this.f/this.F));
+        v=this.at(this.r)*(1-k)+this.at(this.r2)*k;this.r2+=R;this.f--;
+        if(this.f===0){this.r=this.r2;o[i]=v;continue;}}
+      else v=this.at(this.r);
+      this.r+=R;o[i]=v;}
+    return true;}
+}
+registerProcessor('shifter',Shifter);`;
+
+/* ---------- Voices ---------- */
+const BASE = {pitch:0,bass:0,mid:0,treble:0,low:70,high:18000,drive:0,room:0,stadium:0,echo:0,robot:0};
+const VOICES = [
+  ["Superstar","Deep and sure of it",{pitch:-2.5,bass:5,mid:4,treble:2,drive:.18,room:.12}],
+  ["Stadium announcer","Huge and echoing",{pitch:-3.5,bass:4,mid:5,drive:.25,stadium:.45,echo:.18,low:130}],
+  ["Post-match","Tunnel microphone",{pitch:-1.5,bass:2,mid:6,drive:.2,room:.28,low:140,high:7500}],
+  ["Commentator","Bright, excited",{pitch:1.2,mid:7,treble:3,drive:.35,low:220,high:5500}],
+  ["Giant","Very deep",{pitch:-7,bass:7,mid:2,drive:.25,room:.15}],
+  ["Mascot","Small and squeaky",{pitch:7,treble:2,room:.08}],
+  ["Robot","Metal ref",{pitch:-2,mid:3,drive:.3,robot:.85,room:.08}],
+  ["Referee radio","Crackly headset",{mid:9,drive:.75,low:420,high:3100}],
+  ["Empty stadium","Long, lonely echo",{pitch:-1,stadium:.7,echo:.4}],
+  ["Just me","No change",{}]
+];
+const SLIDERS = [
+  ["pitch","Pitch",-12,12,.1,v=>(v>0?"+":"")+v.toFixed(1)],
+  ["bass","Bass",-12,12,.5,v=>v.toFixed(1)+" dB"],
+  ["mid","Presence",-12,12,.5,v=>v.toFixed(1)+" dB"],
+  ["treble","Treble",-12,12,.5,v=>v.toFixed(1)+" dB"],
+  ["drive","Grit",0,1,.01,v=>Math.round(v*100)+"%"],
+  ["robot","Robot",0,1,.01,v=>Math.round(v*100)+"%"],
+  ["room","Room",0,1,.01,v=>Math.round(v*100)+"%"],
+  ["stadium","Stadium",0,1,.01,v=>Math.round(v*100)+"%"],
+  ["echo","Echo",0,1,.01,v=>Math.round(v*100)+"%"]
+];
+
+/* ---------- Audio graph ---------- */
+function impulse(ctx,sec,pre,tone){
+  const n=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,n,ctx.sampleRate),p=Math.floor(ctx.sampleRate*pre);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0;
+    for(let i=p;i<n;i++){const t=(i-p)/(n-p);l+=((Math.random()*2-1)-l)*tone;d[i]=l*Math.pow(1-t,3);}}
+  return b;
+}
+async function addWorklet(ctx){
+  const url=URL.createObjectURL(new Blob([WORKLET],{type:"text/javascript"}));
+  try{await ctx.audioWorklet.addModule(url);}
+  catch(e){await ctx.audioWorklet.addModule("data:text/javascript,"+encodeURIComponent(WORKLET));}
+  finally{URL.revokeObjectURL(url);}
+}
+function buildVoice(ctx){
+  const gain=v=>{const g=ctx.createGain();g.gain.value=v;return g;};
+  const filt=(type,f,q)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;return b;};
+  const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1];};
+  const input=gain(1),output=gain(1);
+  const shift=new AudioWorkletNode(ctx,"shifter",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1,channelCountMode:"explicit"});
+  const lc=filt("highpass",70),hc=filt("lowpass",18000),bass=filt("lowshelf",180),mid=filt("peaking",2200,.8),treble=filt("highshelf",6000);
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=3;comp.attack.value=.005;comp.release.value=.15;
+  const pre=gain(.25),shaper=ctx.createWaveShaper(),post=gain(1);
+  const curve=new Float32Array(2049);for(let i=0;i<2049;i++)curve[i]=Math.tanh((i/1024-1)*4);
+  shaper.curve=curve;shaper.oversample="2x";
+  const dry=gain(1),ring=gain(0),ringMix=gain(0),osc=ctx.createOscillator();osc.type="triangle";osc.frequency.value=62;osc.connect(ring.gain);osc.start();
+  const body=gain(1);
+  chain(input,shift,lc,hc,bass,mid,treble,comp,pre,shaper,post);
+  post.connect(dry).connect(body);post.connect(ring).connect(ringMix).connect(body);
+  body.connect(output);
+  const roomS=gain(0),room=ctx.createConvolver();room.buffer=impulse(ctx,.7,.008,.5);chain(body,roomS,room,output);
+  const stadS=gain(0),stad=ctx.createConvolver();stad.buffer=impulse(ctx,3.4,.06,.28);chain(body,stadS,stad,output);
+  const echoS=gain(0),dl=ctx.createDelay(1),fb=gain(.38),dlp=filt("lowpass",3200);dl.delayTime.value=.31;
+  chain(body,echoS,dl,dlp,output);dlp.connect(fb).connect(dl);
+  const set=(p,v)=>{ctx.currentTime===0?p.value=v:p.setTargetAtTime(v,ctx.currentTime,.03);};
+  return {input,output,stadiumInput:stad,
+    apply(p,gate){
+      set(shift.parameters.get("ratio"),Math.pow(2,p.pitch/12));set(shift.parameters.get("gate"),gate||0);
+      set(lc.frequency,p.low);set(hc.frequency,Math.min(p.high,ctx.sampleRate/2-100));
+      set(bass.gain,p.bass);set(mid.gain,p.mid);set(treble.gain,p.treble);
+      const k=.25+p.drive*1.6;set(pre.gain,k);set(post.gain,1/Math.pow(k*4,.65));
+      set(dry.gain,1-p.robot);set(ringMix.gain,p.robot*1.5);
+      set(roomS.gain,p.room);set(stadS.gain,p.stadium);set(echoS.gain,p.echo);
+    }};
+}
+
+/* ---------- Built-in sounds, all synthesised ---------- */
+const SOUNDS = {
+  roar(c){const o=crowd(c,4.5,t=>1+.12*Math.min(1,t*2),[[720,5],[1150,5],[2600,4]],.9);env(o.gain,[[0,0],[.35,1],[2.4,.8],[4.4,0]]);return 4.5;},
+  groan(c){const o=crowd(c,2.6,t=>1.1-.16*t,[[420,6],[820,6]],.35);env(o.gain,[[0,0],[.2,1],[1,.8],[2.5,0]]);return 2.6;},
+  whistle(c){[[0,.18],[.28,.18],[.56,.95]].forEach(([s,d])=>tweet(c,s,d));return 1.7;},
+  horn(c){const g=c.createGain(),f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=2600;f.connect(g).connect(c.destination);
+    [311,370,466,622].forEach(h=>{const o=c.createOscillator();o.type="sawtooth";o.frequency.setValueAtTime(h*.9,0);o.frequency.exponentialRampToValueAtTime(h,.06);o.connect(f);o.start();});
+    env(g.gain,[[0,0],[.02,.22],[1.1,.22],[1.3,0]]);return 1.4;},
+  claps(c){[0,.5,1,1.25,1.5,2,2.25,2.5,2.75].forEach(t=>{for(let i=0;i<14;i++)burst(c,t+Math.random()*.045,.05,900+Math.random()*1400,.25);});return 3.1;},
+  drums(c){[0,.25,.5,1,1.5,1.75,2,2.5].forEach((t,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(48,t+.18);
+    g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(i%3?.6:.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.5);burst(c,t,.03,1800,.2);});return 3.1;}
+};
+function env(p,pts){p.setValueAtTime(pts[0][1],0);pts.slice(1).forEach(([t,v])=>p.linearRampToValueAtTime(v,t));}
+function noise(c,sec){const b=c.createBuffer(1,Math.ceil(c.sampleRate*sec),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;return s;}
+function crowd(c,sec,bend,formants,noiseAmt){
+  const out=c.createGain(),bus=c.createGain();bus.gain.value=.05;
+  for(let i=0;i<46;i++){const o=c.createOscillator(),g=c.createGain(),f=105+Math.random()*190,s=Math.random()*.3;o.type="sawtooth";
+    for(let t=0;t<sec;t+=.12)o.frequency.linearRampToValueAtTime(f*bend(t)*(1+(Math.random()-.5)*.05),t+.001);
+    env(g.gain,[[0,0],[s+.01,0],[s+.2,1]]);o.connect(g).connect(bus);o.start();}
+  const n=noise(c,sec),ng=c.createGain();ng.gain.value=noiseAmt*3;n.connect(ng).connect(bus);n.start();
+  formants.forEach(([f,q],i)=>{const b=c.createBiquadFilter(),g=c.createGain();b.type="bandpass";b.frequency.value=f;b.Q.value=q;g.gain.value=1/(1+i*.6);bus.connect(b).connect(g).connect(out);});
+  out.connect(c.destination);return out;
+}
+function tweet(c,s,d){const o=c.createOscillator(),l=c.createOscillator(),lg=c.createGain(),am=c.createGain(),g=c.createGain();
+  o.frequency.value=2850;l.frequency.value=38;lg.gain.value=140;l.connect(lg).connect(o.frequency);const ag=c.createGain();ag.gain.value=.35;am.gain.value=.65;l.connect(ag).connect(am.gain);
+  o.connect(am).connect(g).connect(c.destination);g.gain.setValueAtTime(0,0);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.5,s+.015);g.gain.setValueAtTime(.5,s+d-.03);g.gain.linearRampToValueAtTime(0,s+d);o.start();l.start();}
+function burst(c,t,d,f,v){const n=noise(c,d),b=c.createBiquadFilter(),g=c.createGain();b.type="bandpass";b.frequency.value=f;b.Q.value=1;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(b).connect(g).connect(c.destination);n.start(t);}
+async function renderSound(id){
+  const c=new OfflineAudioContext(1,48000*5,48000),len=SOUNDS[id](c);const full=await c.startRendering();
+  const n=Math.floor(len*48000),src=full.getChannelData(0),b=new AudioBuffer({length:n,sampleRate:48000,numberOfChannels:1}),d=b.getChannelData(0);
+  let pk=1e-6;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(src[i]));for(let i=0;i<n;i++)d[i]=src[i]/pk*.7;return b;
+}
+
+/* ---------- App state ---------- */
+let ctx=null,starting=null,voice,stream=null,srcNode,bus,muteG,hearG,sfx,sfxStad,monDest,testDest,inAn,outAn;
+let current=0,params={...BASE,...VOICES[0][2]},muted=false,holding=false,busy=false;
+const monEl=new Audio(),buffers={},own={};
+const store={get(k){try{return localStorage.getItem("sv-"+k);}catch{return null;}},set(k,v){try{localStorage.setItem("sv-"+k,v);}catch{}}};
+
+function say(t,cls=""){$("status").textContent=t;$("status").className=cls;}
+function refreshStatus(){
+  if(!stream)return say("Mic is off.");
+  if(muted)return say("Muted. Nobody can hear your voice.","bad");
+  if(!$("out").value)return $("hear").checked?say("Live through this PC's sound. LIVE Studio picks it up as desktop audio.","live")
+    :say("Mic is on, but nobody can hear it yet. For TikTok, tick \"Hear my changed voice\" below.");
+  say("Live. Your voice is going to "+$("out").selectedOptions[0].textContent+".","live");
+}
+function push(){
+  if(!voice)return;
+  const p=holding?{...params,stadium:Math.max(.8,params.stadium),echo:Math.max(.35,params.echo)}:params;
+  voice.apply(p,$("ns").checked?.006:0);
+}
+function ensureCtx(){
+  if(!starting)starting=(async()=>{
+    const c=new AudioContext({latencyHint:"interactive",sampleRate:48000});
+    await addWorklet(c);
+    voice=buildVoice(c);
+    muteG=c.createGain();hearG=c.createGain();hearG.gain.value=0;bus=c.createDynamicsCompressor();
+    bus.threshold.value=-6;bus.ratio.value=16;bus.attack.value=.002;bus.release.value=.08;
+    sfx=c.createGain();sfx.gain.value=.7;
+    sfxStad=c.createConvolver();sfxStad.buffer=impulse(c,2.8,.05,.3);const sg=c.createGain();sg.gain.value=.6;sfxStad.connect(sg).connect(sfx);
+    monDest=c.createMediaStreamDestination();testDest=c.createMediaStreamDestination();
+    inAn=c.createAnalyser();outAn=c.createAnalyser();inAn.fftSize=outAn.fftSize=1024;
+    voice.output.connect(muteG).connect(bus);sfx.connect(bus);bus.connect(c.destination);bus.connect(outAn);
+    muteG.connect(hearG).connect(monDest);sfx.connect(monDest);voice.output.connect(testDest);
+    ctx=c;push();await route();
+    monEl.srcObject=monDest.stream;await monEl.play().catch(()=>{});
+    meter();return c;
+  })().catch(e=>{starting=null;throw e;});
+  return starting.then(async c=>{if(c.state==="suspended")await c.resume();return c;});
+}
+async function route(){
+  if(!ctx)return;
+  const id=$("out").value;
+  try{await ctx.setSinkId(id?id:{type:"none"});}
+  catch(e){$("out").value="";await ctx.setSinkId({type:"none"}).catch(()=>{});say("That output couldn't be opened. Pick another one.","bad");return;}
+  if(monEl.setSinkId)await monEl.setSinkId($("mon").value).catch(()=>{});
+  hearG.gain.value=$("hear").checked?1:0;
+}
+async function openMic(){
+  if(!navigator.mediaDevices)throw new Error("no-api");
+  const id=$("mic").value;
+  const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,autoGainControl:false,noiseSuppression:$("ns").checked,channelCount:1}});
+  closeMic();stream=s;srcNode=ctx.createMediaStreamSource(s);srcNode.connect(voice.input);srcNode.connect(inAn);
+  s.getAudioTracks()[0].onended=()=>{closeMic();ui();say("The microphone was disconnected.","bad");};
+}
+function closeMic(){if(srcNode)srcNode.disconnect();if(stream)stream.getTracks().forEach(t=>{t.onended=null;t.stop();});stream=srcNode=null;}
+async function listDevices(first){
+  if(!navigator.mediaDevices)return;
+  const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.label&&d.deviceId!=="default"&&d.deviceId!=="communications");
+  const fill=(el,kind,blank,key)=>{const want=el.value||store.get(key)||"";el.replaceChildren(new Option(blank,""),...all.filter(d=>d.kind===kind).map(d=>new Option(d.label,d.deviceId)));
+    if([...el.options].some(o=>o.value===want))el.value=want;};
+  fill($("mic"),"audioinput","Default microphone","mic");
+  fill($("out"),"audiooutput","Nowhere yet","out");
+  fill($("mon"),"audiooutput","Default speakers","mon");
+  if(first&&!$("out").value){const cable=[...$("out").options].find(o=>/cable input/i.test(o.textContent));if(cable)$("out").value=cable.value;}
+}
+function micError(e,tell=say){
+  const m={NotAllowedError:"Microphone access was blocked. Allow it from the icon in the address bar, then try again.",NotFoundError:"No microphone was found. Plug one in and try again.",NotReadableError:"Another app is holding the microphone. Close it and try again."};
+  tell(m[e.name]||"The audio couldn't start. Open this page in Chrome or Edge and try again.","bad");console.error(e);
+}
+async function power(){
+  if(busy)return;busy=true;$("power").disabled=true;let err=null;
+  try{if(stream)closeMic();else{say("Starting…");await ensureCtx();await openMic();await listDevices(true);await route();}}
+  catch(e){err=e;}
+  busy=false;ui();if(err)micError(err);
+}
+function ui(){$("power").disabled=false;$("power").textContent=stream?"Turn off mic":"Turn on mic";$("test").disabled=!stream;document.querySelectorAll(".rec").forEach(b=>b.disabled=!stream);refreshStatus();}
+
+/* ---------- Test recording and own clips ---------- */
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function capture(s,ms){const r=new MediaRecorder(s),parts=[];r.ondataavailable=e=>parts.push(e.data);const done=new Promise(k=>r.onstop=k);r.start();await wait(ms);r.stop();await done;return new Blob(parts,{type:r.mimeType});}
+async function runTest(){
+  const b=$("test");b.disabled=true;b.textContent="Talk now…";
+  try{const blob=await capture(testDest.stream,5000);const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+    b.textContent="Playing it back…";const n=ctx.createBufferSource();n.buffer=buf;n.connect(monDest);n.start();await wait(buf.duration*1000);}
+  catch(e){console.error(e);say("The test recording didn't work. Try again.","bad");}
+  b.textContent="Record a 5 second test";b.disabled=!stream;
+}
+function db(){return new Promise((ok,no)=>{const r=indexedDB.open("superstar-voice",1);r.onupgradeneeded=()=>r.result.createObjectStore("clips");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function clip(k,v){const d=await db();return new Promise((ok,no)=>{const s=d.transaction("clips",v?"readwrite":"readonly").objectStore("clips"),r=v?s.put(v,k):s.get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function recordOwn(k,btn){
+  btn.disabled=true;btn.textContent="Shout!";
+  try{const blob=await capture(stream,3000);const raw=await blob.arrayBuffer();own[k]=await ctx.decodeAudioData(raw.slice(0));await clip(k,raw).catch(()=>{});$("own-"+k).disabled=false;}
+  catch(e){console.error(e);say("That recording didn't work. Try again.","bad");}
+  btn.textContent="Record";btn.disabled=!stream;
+}
+async function play(id){
+  try{await ensureCtx();}catch(e){return micError(e);}
+  const mine=id.startsWith("my");let b;
+  if(mine){if(!own[id]){const raw=await clip(id).catch(()=>null);if(!raw)return say("That slot is empty. Turn on the mic and press Record.");own[id]=await ctx.decodeAudioData(raw.slice(0));}b=own[id];}
+  else b=buffers[id]||(buffers[id]=await renderSound(id));
+  const n=ctx.createBufferSource();n.buffer=b;n.connect(sfx);if(mine)n.connect(sfxStad);n.start();
+}
+
+/* ---------- Interface ---------- */
+const DIGITS=["01110100011001110101110011000101110","00100011000010000100001000010001110","01110100010000100010001000100011111","11111000100010000010000011000101110","00010001100101010010111110001000010","11111100001111000001000011000101110","00110010001000011110100011000101110","11111000010001000100010000100001000","01110100011000101110100011000101110","01110100011000101111000010001001100"];
+const NS="http://www.w3.org/2000/svg",dots=[];
+for(let g=0;g<2;g++)for(let i=0;i<35;i++){const c=document.createElementNS(NS,"circle");c.setAttribute("cx",5+g*60+(i%5)*10);c.setAttribute("cy",5+Math.floor(i/5)*10);c.setAttribute("r",4);$("led").append(c);dots.push(c);}
+function led(n){const s=String(n).padStart(2," ");for(let g=0;g<2;g++)for(let i=0;i<35;i++)dots[g*35+i].classList.toggle("on",s[g]!==" "&&DIGITS[+s[g]][i]==="1");}
+
+VOICES.forEach(([n,d],i)=>{const b=document.createElement("button");b.innerHTML=`<b>${i+1}</b><span>${n}</span><span class="note">${d}</span>`;b.onclick=()=>pick(i);$("squad").append(b);});
+SLIDERS.forEach(([k,n,lo,hi,st,f])=>{const l=document.createElement("label");l.innerHTML=`<span>${n}</span><output></output><input type="range" min="${lo}" max="${hi}" step="${st}">`;const inp=l.querySelector("input");inp.dataset.k=k;
+  inp.oninput=()=>{params[k]=+inp.value;l.querySelector("output").textContent=f(params[k]);push();};l._sync=()=>{inp.value=params[k];l.querySelector("output").textContent=f(params[k]);};$("sliders").append(l);});
+function pick(i){current=i;params={...BASE,...VOICES[i][2]};led(i+1);$("vname").textContent=VOICES[i][0];
+  [...$("squad").children].forEach((b,j)=>{b.setAttribute("aria-pressed",i===j);b.querySelector(".note").style.color=i===j?"#1b1300":"";});
+  [...$("sliders").children].forEach(l=>l._sync());push();store.set("voice",i);}
+const PADS=[["roar","Crowd roar","Q"],["groan","Crowd groan","W"],["whistle","Whistle","E"],["horn","Air horn","R"],["claps","Clap chant","T"],["drums","Fan drums","Y"]];
+PADS.forEach(([id,n,k])=>{const b=document.createElement("button");b.innerHTML=`<span>${n}</span><kbd>${k}</kbd>`;b.onclick=()=>play(id);$("sounds").append(b);});
+[["my1","My shout 1","U"],["my2","My shout 2","I"]].forEach(([id,n,k])=>{const d=document.createElement("div");d.className="own";d.innerHTML=`<button id="own-${id}" disabled><span>${n}</span><kbd>${k}</kbd></button><button class="rec" disabled aria-label="Record ${n}">Record</button>`;
+  d.children[0].onclick=()=>play(id);d.children[1].onclick=e=>recordOwn(id,e.currentTarget);$("sounds").append(d);clip(id).then(v=>{if(v)$("own-"+id).disabled=false;}).catch(()=>{});PADS.push([id,n,k]);});
+
+function setMute(){muted=!muted;$("mute").setAttribute("aria-pressed",muted);if(muteG)muteG.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.01);refreshStatus();}
+function hold(v){if(holding===v)return;holding=v;$("stadium").setAttribute("aria-pressed",v);push();}
+$("power").onclick=power;$("test").onclick=runTest;$("mute").onclick=setMute;$("reset").onclick=()=>pick(current);
+$("stadium").onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);hold(true);};$("stadium").onpointerup=$("stadium").onpointercancel=()=>hold(false);
+$("out").onchange=async()=>{store.set("out",$("out").value);refreshStatus();await route();};
+$("mon").onchange=()=>{store.set("mon",$("mon").value);route();};$("hear").onchange=()=>{route();refreshStatus();};
+$("mic").onchange=$("ns").onchange=async()=>{store.set("mic",$("mic").value);push();if(listening){stopListening();await toggleListen();}if(stream)try{await openMic();ui();}catch(e){ui();micError(e);}};
+if(navigator.mediaDevices)navigator.mediaDevices.ondevicechange=async()=>{if(!stream)return;const before=$("out").value;await listDevices(false);if(before!==$("out").value)await route();refreshStatus();};
+addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target.matches("select,input[type=text]"))return;const k=e.key.toUpperCase();
+  if(k==="M")mode==="accent"?toggleListen():setMute();else if(mode==="fx"&&/^[0-9]$/.test(k))pick(k==="0"?9:k-1);else if(mode==="fx"&&k==="X")hold(true);else{const p=PADS.find(p=>p[2]===k);if(p)play(p[0]);}});
+addEventListener("keyup",e=>{if(e.key.toUpperCase()==="X")hold(false);});addEventListener("blur",()=>hold(false));
+
+function meter(){const buf=new Float32Array(1024),lv=[0,0];const read=(a,i,el)=>{a.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;const db=10*Math.log10(s/1024+1e-9);lv[i]=Math.max(Math.min(1,Math.max(0,(db+60)/55)),lv[i]*.88);el.style.transform=`scaleX(${lv[i].toFixed(3)})`;};
+  (function tick(){read(inAn,0,$("min"));read(outAn,1,$("mout"));requestAnimationFrame(tick);})();}
+/* ---------- Portuguese accent: speech to text, then a Portuguese voice reads it ---------- */
+const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+let mode="accent",rec=null,listening=false,queue=[],speaking=null,retry=0;
+[["11110100011000111110100001000010000"],["11111001000010000100001000010000100"]].forEach(([bits],g)=>[...bits].forEach((v,i)=>{const c=document.createElementNS(NS,"circle");c.setAttribute("cx",5+g*60+(i%5)*10);c.setAttribute("cy",5+Math.floor(i/5)*10);c.setAttribute("r",4);if(v==="1")c.setAttribute("class","on");$("ledpt").append(c);}));
+
+function asay(t,cls=""){$("astatus").textContent=t;$("astatus").className=cls;}
+function astatus(){
+  if(speaking)asay(queue.length?`Speaking, ${queue.length} more waiting.`:"Speaking.","live");
+  else if(listening)asay("Listening. Say something, then pause.","live");
+  else asay("Not listening.");
+  $("listen").firstChild.textContent=listening?"Stop listening ":"Start talking ";
+}
+function addLine(text,cls){
+  const log=$("log");let now=log.querySelector(".now");
+  if(cls==="now"){if(!now){now=document.createElement("li");now.className="now";log.append(now);}now.textContent=text;}
+  else{if(now)now.remove();log.querySelectorAll(".last").forEach(x=>x.className="");const li=document.createElement("li");li.className="last";li.textContent=text;log.append(li);}
+  while(log.children.length>4)log.firstChild.remove();
+}
+/* Portuguese speakers often turn English "th" into d or t. */
+const VOICED=/\b(the|this|that|these|those|they|them|their|there|then|than|though|with|other|another|mother|father|brother|weather|together|either|neither|rather|without)(?=\b|['’])/gi;
+function thicken(t){const like=(a,b)=>a[0]===a[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b;
+  return t.replace(VOICED,w=>like(w,w.toLowerCase().replace("th","d"))).replace(/th/g,"t").replace(/Th/g,"T").replace(/TH/g,"T");}
+function ptVoices(){return speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang));}
+function fillVoices(){
+  const vs=ptVoices(),want=$("avoice").value||store.get("avoice"),rank=v=>/duarte/i.test(v.name)?0:/^pt.PT/i.test(v.lang)?1:2;
+  vs.sort((a,b)=>rank(a)-rank(b));
+  const nice=v=>v.name.replace(/^(Microsoft|Google)\s+/,"").replace(/\s*(Online)?\s*\(Natural\)|\s+-\s+Portuguese.*$/g,"").trim()+(/PT$/i.test(v.lang)?", Portugal":", Brazil");
+  $("avoice").replaceChildren(...(vs.length?vs.map(v=>new Option(nice(v),v.voiceURI)):[new Option("No Portuguese voice found","")]));
+  if(vs.some(v=>v.voiceURI===want))$("avoice").value=want;
+}
+function speak(text){text=text.trim();if(!text)return;addLine(text,"last");
+  if(!ptVoices().length)return asay("This browser has no Portuguese voice. Open this page in Microsoft Edge.","bad");
+  queue.push(text);nextLine();}
+function nextLine(){
+  if(speaking||!queue.length)return astatus();
+  const v=ptVoices().find(v=>v.voiceURI===$("avoice").value)||ptVoices()[0],t=queue.shift();
+  const u=new SpeechSynthesisUtterance($("strong").checked?thicken(t):t);
+  u.voice=v;u.lang=v.lang;u.pitch=+$("apitch").value;u.rate=Math.min(1.8,+$("arate").value*(queue.length>1?1.2:1));
+  speaking=u;if(!$("phones").checked)stopRec();
+  let over=false;const done=err=>{if(over||speaking!==u)return;over=true;clearTimeout(guard);speaking=null;
+    if(queue.length)nextLine();else{astatus();if(listening)startRec();}
+    if(err)asay("The voice couldn't speak. Check your internet connection and try again.","bad");};
+  const guard=setTimeout(()=>{if(speaking!==u)return;speechSynthesis.cancel();done(true);},15000+t.length*150);
+  u.onend=()=>done(false);u.onerror=e=>done(e.error!=="interrupted"&&e.error!=="canceled");
+  speechSynthesis.speak(u);astatus();
+}
+function hush(){queue=[];speaking=null;speechSynthesis.cancel();astatus();if(listening)startRec();}
+/* Edge mishears a 48 kHz microphone, so convert it to 16 kHz before recognition. */
+let ear=null,earBusy=false;
+async function openEar(){
+  if(!navigator.mediaDevices)throw new Error("no-api");
+  const id=$("mic").value;
+  const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  const c=new AudioContext({sampleRate:16000}),d=c.createMediaStreamDestination();
+  c.createMediaStreamSource(s).connect(d);await c.resume();
+  ear={s,c,track:d.stream.getAudioTracks()[0]};
+  s.getAudioTracks()[0].onended=()=>{stopListening();asay("The microphone was disconnected.","bad");};
+}
+function closeEar(){if(!ear)return;ear.s.getTracks().forEach(t=>{t.onended=null;t.stop();});ear.c.close();ear=null;}
+function stopListening(){listening=false;stopRec();closeEar();astatus();}
+function stopRec(){if(rec){const r=rec;rec=null;r.onresult=r.onend=r.onerror=null;r.abort();}}
+function startRec(){
+  if(rec||!listening||!ear)return;
+  const r=new Rec();rec=r;r.lang=$("alang").value;r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{retry=0;let live="";for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)speak(x[0].transcript);else live+=x[0].transcript;}if(live.trim())addLine(live.trim(),"now");};
+  r.onerror=e=>{const m={"not-allowed":"Microphone access was blocked. Allow it from the icon in the address bar, then try again.","service-not-allowed":"Speech recognition is turned off in this browser. Open this page in Microsoft Edge.","audio-capture":"No microphone was found. Plug one in and try again.","language-not-supported":"That language isn't supported. Pick another under You speak."}[e.error];
+    if(m||(e.error==="network"&&++retry>3)){stopListening();asay(m||"Speech recognition can't connect. Check your internet, and use Microsoft Edge.","bad");}};
+  r.onend=()=>{if(rec===r)rec=null;if(listening&&(!speaking||$("phones").checked))setTimeout(startRec,retry?800:150);};
+  try{r.start(ear.track);}catch(e){rec=null;console.error(e);stopListening();asay("Listening couldn't start. Update Microsoft Edge and try again.","bad");}
+}
+async function toggleListen(){
+  if(!Rec)return asay("This browser can't turn speech into text. Open this page in Microsoft Edge.","bad");
+  if(earBusy)return;
+  if(listening)return stopListening();
+  earBusy=true;asay("Starting…");
+  try{await openEar();if(mode!=="accent")return closeEar();
+    listening=true;retry=0;astatus();if(!speaking||$("phones").checked)startRec();await listDevices(true);}
+  catch(e){closeEar();listening=false;astatus();micError(e,asay);}
+  finally{earBusy=false;}
+}
+function setMode(m){
+  mode=m;$("panel-accent").hidden=m!=="accent";$("panel-fx").hidden=m!=="fx";
+  $("mode-accent").setAttribute("aria-pressed",m==="accent");$("mode-fx").setAttribute("aria-pressed",m==="fx");
+  if(m==="accent"){if(stream){closeMic();ui();}}else{stopListening();hush();}
+  store.set("mode",m);
+}
+$("mode-accent").onclick=()=>setMode("accent");$("mode-fx").onclick=()=>setMode("fx");
+$("listen").onclick=toggleListen;$("hush").onclick=hush;
+$("sayform").onsubmit=e=>{e.preventDefault();speak($("saytext").value);$("saytext").value="";};
+$("avoice").onchange=()=>store.set("avoice",$("avoice").value);
+$("alang").onchange=()=>{store.set("alang",$("alang").value);if(rec){stopRec();startRec();}};
+$("phones").onchange=()=>{store.set("phones",$("phones").checked?1:"");if(listening&&$("phones").checked)startRec();};
+$("strong").onchange=()=>store.set("strong",$("strong").checked?1:"");
+[["arate",v=>v.toFixed(2)+"x"],["apitch",v=>v.toFixed(2)]].forEach(([k,f])=>{const el=$(k),show=()=>$(k+"o").textContent=f(+el.value);const v=store.get(k);if(v)el.value=v;show();el.oninput=()=>{show();store.set(k,el.value);};});
+$("phones").checked=!!store.get("phones");$("strong").checked=!!store.get("strong");
+{const want=store.get("alang")||navigator.language;if([...$("alang").options].some(o=>o.value===want))$("alang").value=want;}
+fillVoices();speechSynthesis.onvoiceschanged=fillVoices;
+setMode(store.get("mode")==="fx"?"fx":"accent");
+
+const saved=+store.get("voice");pick(VOICES[saved]?saved:0);
+</script>
+</body>
+</html>
